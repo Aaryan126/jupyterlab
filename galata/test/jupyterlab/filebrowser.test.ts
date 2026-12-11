@@ -4,6 +4,55 @@
 import { expect, test } from '@jupyterlab/galata';
 import { changeCodeFontSize, getFileListFontSize } from './utils';
 
+for (const [column, cellClass] of [
+  ['last_modified', 'jp-DirListing-itemModified'],
+  ['date_created', 'jp-DirListing-itemCreated']
+] as const) {
+  test(`Refresh File List updates the ${column} label without changing background refreshes`, async ({
+    page,
+    tmpPath
+  }) => {
+    if (column === 'date_created') {
+      await page.evaluate(() =>
+        window.jupyterapp.commands.execute('filebrowser:toggle-date-created')
+      );
+    }
+    const fileName = 'refresh-date.txt';
+    await page.contents.uploadContent('data', 'text', `${tmpPath}/${fileName}`);
+    const metadata = await page.contents.getContentMetadata(
+      `${tmpPath}/${fileName}`
+    );
+    if (!metadata) {
+      throw new Error('Missing metadata for the refresh test file');
+    }
+    const modified = new Date(metadata.last_modified).getTime();
+    await page.clock.setFixedTime(modified);
+    await page.filebrowser.refresh();
+
+    const label = page
+      .locator('#filebrowser .jp-DirListing-item')
+      .filter({ hasText: fileName })
+      .locator(`.${cellClass}`);
+    await expect(label).toHaveText('now');
+
+    await page.clock.setFixedTime(modified + 90_000);
+    await page.contents.uploadContent(
+      'new file',
+      'text',
+      `${tmpPath}/zzzz-new.txt`
+    );
+    await expect(
+      page.locator('#filebrowser .jp-DirListing-itemText', {
+        hasText: 'zzzz-new.txt'
+      })
+    ).toBeVisible({ timeout: 20000 });
+    await expect(label).toHaveText('now');
+
+    await page.filebrowser.refresh();
+    await expect(label).toHaveText(/1\s*(m|min\.|minute)\s+ago/);
+  });
+}
+
 test('Drag file from nested directory to parent via breadcrumb', async ({
   page,
   tmpPath

@@ -117,7 +117,7 @@ describe('filebrowser/listing', () => {
         ['last_modified', 'jp-DirListing-itemModified'],
         ['date_created', 'jp-DirListing-itemCreated']
       ] as const)(
-        'should refresh the %s label when the file metadata is unchanged',
+        'should preserve the cached %s label during a model refresh',
         async (column, cellClass) => {
           const timestamp = '2026-12-11T00:00:00.250Z';
           const now = jest
@@ -145,11 +145,7 @@ describe('filebrowser/listing', () => {
             expect(refreshed.last_modified).toBe(timestamp);
             expect(refreshed.created).toBe(timestamp);
             expect(dirListing.contentNode.children[0]).toBe(row);
-            expect(
-              (['narrow', 'short', 'long'] as const).map(style =>
-                Time.formatHuman(timestamp, style)
-              )
-            ).toContain(cell.textContent);
+            expect(cell.textContent).toBe('now');
           } finally {
             now.mockRestore();
           }
@@ -1841,7 +1837,7 @@ describe('filebrowser/listing', () => {
     describe.each(['updateItemModified', 'updateItemCreated'] as const)(
       '#%s()',
       method => {
-        it('should update the relative date when time passes', () => {
+        it('should keep the relative date cached when time passes', () => {
           const timestamp = '2026-12-11T00:00:00.250Z';
           const now = jest
             .spyOn(Date, 'now')
@@ -1856,7 +1852,7 @@ describe('filebrowser/listing', () => {
             now.mockReturnValue(Date.parse(timestamp) + 90_000);
             renderer[method](cell, timestamp, 'long');
 
-            expect(cell.textContent).toBe('1 minute ago');
+            expect(cell.textContent).toBe('now');
             expect(cell.title).toBe(title);
           } finally {
             now.mockRestore();
