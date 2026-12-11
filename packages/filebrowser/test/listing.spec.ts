@@ -15,6 +15,7 @@ import {
   framePromise,
   signalToPromise
 } from '@jupyterlab/testing';
+import { MessageLoop } from '@lumino/messaging';
 import { Signal } from '@lumino/signaling';
 import { Widget } from '@lumino/widgets';
 import expect from 'expect';
@@ -109,6 +110,51 @@ describe('filebrowser/listing', () => {
           dirListing.node.querySelector('[data-lm-dragscroll]')
         ).toBeDefined();
       });
+    });
+
+    describe('#onUpdateRequest()', () => {
+      it.each([
+        ['last_modified', 'jp-DirListing-itemModified'],
+        ['date_created', 'jp-DirListing-itemCreated']
+      ] as const)(
+        'should refresh the %s label when the file metadata is unchanged',
+        async (column, cellClass) => {
+          const timestamp = '2026-12-11T00:00:00.250Z';
+          const now = jest
+            .spyOn(Date, 'now')
+            .mockReturnValue(Date.parse(timestamp));
+          try {
+            const item = [...dirListing.sortedItems()][0];
+            Object.assign(item, {
+              last_modified: timestamp,
+              created: timestamp
+            });
+            dirListing.setColumnVisibility(column, true);
+            MessageLoop.sendMessage(dirListing, Widget.Msg.UpdateRequest);
+            const row = dirListing.contentNode.children[0];
+            const cell = row.querySelector(`.${cellClass}`)!;
+            expect(cell.textContent).toBe('now');
+
+            now.mockReturnValue(Date.parse(timestamp) + 90_000);
+            await dirListing.model.refresh();
+            MessageLoop.sendMessage(dirListing, Widget.Msg.UpdateRequest);
+
+            const refreshed = [...dirListing.model.items()].find(
+              model => model.path === item.path
+            )!;
+            expect(refreshed.last_modified).toBe(timestamp);
+            expect(refreshed.created).toBe(timestamp);
+            expect(dirListing.contentNode.children[0]).toBe(row);
+            expect(
+              (['narrow', 'short', 'long'] as const).map(style =>
+                Time.formatHuman(timestamp, style)
+              )
+            ).toContain(cell.textContent);
+          } finally {
+            now.mockRestore();
+          }
+        }
+      );
     });
 
     describe('#handleEvent()', () => {
@@ -1789,5 +1835,57 @@ describe('filebrowser/listing', () => {
         dirListing.onItemOpened.disconnect(fileOpened);
       });
     });
+  });
+
+  describe('DirListing.Renderer', () => {
+    describe.each(['updateItemModified', 'updateItemCreated'] as const)(
+      '#%s()',
+      method => {
+        it('should update the relative date when time passes', () => {
+          const timestamp = '2026-12-11T00:00:00.250Z';
+          const now = jest
+            .spyOn(Date, 'now')
+            .mockReturnValue(Date.parse(timestamp));
+          try {
+            const renderer = new DirListing.Renderer();
+            const cell = document.createElement('span');
+            renderer[method](cell, timestamp, 'long');
+            expect(cell.textContent).toBe('now');
+            const title = cell.title;
+
+            now.mockReturnValue(Date.parse(timestamp) + 90_000);
+            renderer[method](cell, timestamp, 'long');
+
+            expect(cell.textContent).toBe('1 minute ago');
+            expect(cell.title).toBe(title);
+          } finally {
+            now.mockRestore();
+          }
+        });
+
+        it('should reuse the date label within the same relative second', () => {
+          const timestamp = '2026-12-11T00:00:00.250Z';
+          const now = jest
+            .spyOn(Date, 'now')
+            .mockReturnValue(Date.parse(timestamp));
+          const format = jest.spyOn(Time, 'formatHuman');
+          try {
+            const renderer = new DirListing.Renderer();
+            const cell = document.createElement('span');
+            renderer[method](cell, timestamp, 'long');
+            format.mockClear();
+
+            now.mockReturnValue(Date.parse(timestamp) + 100);
+            renderer[method](cell, timestamp, 'long');
+
+            expect(cell.textContent).toBe('now');
+            expect(format).not.toHaveBeenCalled();
+          } finally {
+            format.mockRestore();
+            now.mockRestore();
+          }
+        });
+      }
+    );
   });
 });
