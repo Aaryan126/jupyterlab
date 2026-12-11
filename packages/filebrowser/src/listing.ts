@@ -3611,33 +3611,21 @@ export namespace DirListing {
       element: HTMLElement,
       dateString: string,
       style: Time.HumanStyle,
-      cache: WeakMap<
-        HTMLElement,
-        { date: string; style: Time.HumanStyle; elapsedSeconds: number }
-      >
+      cache: WeakMap<HTMLElement, { date: string; style: Time.HumanStyle }>
     ): void {
-      const parsedDate = new Date(dateString);
-      const elapsedSeconds = Math.trunc(
-        (Date.now() - parsedDate.getTime()) / 1000
-      );
       const previousUpdate = cache.get(element);
       if (
         previousUpdate?.date === dateString &&
-        previousUpdate?.style === style &&
-        previousUpdate?.elapsedSeconds === elapsedSeconds
+        previousUpdate?.style === style
       ) {
         return;
       }
 
+      const parsedDate = new Date(dateString);
       // Render the date in one of multiple formats, depending on the container's size
-      const text = Time.formatHuman(parsedDate, style);
-      if (element.textContent !== text) {
-        element.textContent = text;
-      }
-      if (previousUpdate?.date !== dateString) {
-        element.title = Time.format(parsedDate);
-      }
-      cache.set(element, { date: dateString, style, elapsedSeconds });
+      element.textContent = Time.formatHuman(parsedDate, style);
+      element.title = Time.format(parsedDate);
+      cache.set(element, { date: dateString, style });
     }
 
     /**
@@ -3693,16 +3681,7 @@ export namespace DirListing {
 
       if (checkbox) checkbox.checked = selected ?? false;
 
-      if (prevState === newState) {
-        this.updateItemSize(
-          node,
-          model,
-          modifiedStyle,
-          undefined,
-          createdStyle
-        );
-        return;
-      }
+      if (prevState === newState) return;
       this._lastRenderedState.set(node, newState);
 
       const iconContainer = DOMUtils.findElement(node, ITEM_ICON_CLASS);
@@ -4042,7 +4021,7 @@ export namespace DirListing {
      */
     private _modifiedColumnLastUpdate = new WeakMap<
       HTMLElement,
-      { date: string; style: Time.HumanStyle; elapsedSeconds: number }
+      { date: string; style: Time.HumanStyle }
     >();
 
     /**
@@ -4050,7 +4029,7 @@ export namespace DirListing {
      */
     private _createdColumnLastUpdate = new WeakMap<
       HTMLElement,
-      { date: string; style: Time.HumanStyle; elapsedSeconds: number }
+      { date: string; style: Time.HumanStyle }
     >();
 
     private _lastRenderedState = new WeakMap<HTMLElement, string>();
