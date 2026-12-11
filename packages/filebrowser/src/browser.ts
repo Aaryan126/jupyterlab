@@ -442,6 +442,16 @@ export class FileBrowser
   }
 
   /**
+   * Refresh directory contents and relative date labels.
+   */
+  async refresh(): Promise<void> {
+    await this.model.refresh();
+    if (!this.isDisposed) {
+      this.listing.refreshDates();
+    }
+  }
+
+  /**
    * Select an item by name.
    *
    * @param name - The name of the item to select.

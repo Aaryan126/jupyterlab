@@ -357,6 +357,15 @@ export class DirListing extends Widget {
   }
 
   /**
+   * Refresh relative date labels, including those with unchanged metadata.
+   */
+  refreshDates(): void {
+    MessageLoop.sendMessage(this, Widget.Msg.UpdateRequest);
+    this.updateModified(this._sortedItems, this._items, true);
+    this.updateCreated(this._sortedItems, this._items, true);
+  }
+
+  /**
    * Sort the items using a sort condition.
    */
   sort(state: DirListing.ISortState): void {
@@ -1151,7 +1160,11 @@ export class DirListing extends Widget {
   /**
    * Update only the modified dates.
    */
-  protected updateModified(items: Contents.IModel[], nodes: HTMLElement[]) {
+  protected updateModified(
+    items: Contents.IModel[],
+    nodes: HTMLElement[],
+    force = false
+  ) {
     items.forEach((item, i) => {
       const node = nodes[i];
       if (node && item.last_modified) {
@@ -1163,13 +1176,15 @@ export class DirListing extends Widget {
           this.renderer.updateItemModified(
             modified,
             item.last_modified,
-            this._modifiedStyle
+            this._modifiedStyle,
+            force
           );
         } else {
           DirListing.defaultRenderer.updateItemModified(
             modified,
             item.last_modified,
-            this._modifiedStyle
+            this._modifiedStyle,
+            force
           );
         }
       }
@@ -1179,7 +1194,11 @@ export class DirListing extends Widget {
   /**
    * Update only the created dates.
    */
-  protected updateCreated(items: Contents.IModel[], nodes: HTMLElement[]) {
+  protected updateCreated(
+    items: Contents.IModel[],
+    nodes: HTMLElement[],
+    force = false
+  ) {
     items.forEach((item, i) => {
       const node = nodes[i];
       if (node && item.created) {
@@ -1191,13 +1210,15 @@ export class DirListing extends Widget {
           this.renderer.updateItemCreated(
             created,
             item.created,
-            this._createdStyle
+            this._createdStyle,
+            force
           );
         } else {
           DirListing.defaultRenderer.updateItemCreated(
             created,
             item.created,
-            this._createdStyle
+            this._createdStyle,
+            force
           );
         }
       }
@@ -3111,11 +3132,14 @@ export namespace DirListing {
      * @param modifiedDate - String representation of the last modified date.
      *
      * @param modifiedStyle - The date style for the modified column: narrow, short, or long
+     *
+     * @param force - Whether to bypass the cached date label.
      */
     updateItemModified?(
       modified: HTMLElement,
       modifiedDate: string,
-      modifiedStyle: Time.HumanStyle
+      modifiedStyle: Time.HumanStyle,
+      force?: boolean
     ): void;
 
     /**
@@ -3126,11 +3150,14 @@ export namespace DirListing {
      * @param createdDate - String representation of the created date.
      *
      * @param createdStyle - The date style for the created column: narrow, short, or long
+     *
+     * @param force - Whether to bypass the cached date label.
      */
     updateItemCreated?(
       created: HTMLElement,
       createdDate: string,
-      createdStyle: Time.HumanStyle
+      createdStyle: Time.HumanStyle,
+      force?: boolean
     ): void;
 
     /**
@@ -3555,17 +3582,21 @@ export namespace DirListing {
      * @param modifiedDate - String representation of the last modified date.
      *
      * @param modifiedStyle - The date style for the modified column: narrow, short, or long
+     *
+     * @param force - Whether to bypass the cached date label.
      */
     updateItemModified(
       modified: HTMLElement,
       modifiedDate: string,
-      modifiedStyle: Time.HumanStyle
+      modifiedStyle: Time.HumanStyle,
+      force = false
     ): void {
       this._updateItemDate(
         modified,
         modifiedDate,
         modifiedStyle,
-        this._modifiedColumnLastUpdate
+        this._modifiedColumnLastUpdate,
+        force
       );
     }
 
@@ -3577,17 +3608,21 @@ export namespace DirListing {
      * @param createdDate - String representation of the created date.
      *
      * @param createdStyle - The date style for the created column: narrow, short, or long
+     *
+     * @param force - Whether to bypass the cached date label.
      */
     updateItemCreated(
       created: HTMLElement,
       createdDate: string,
-      createdStyle: Time.HumanStyle
+      createdStyle: Time.HumanStyle,
+      force = false
     ): void {
       this._updateItemDate(
         created,
         createdDate,
         createdStyle,
-        this._createdColumnLastUpdate
+        this._createdColumnLastUpdate,
+        force
       );
     }
 
@@ -3606,15 +3641,19 @@ export namespace DirListing {
      *
      * @param cache - The WeakMap cache tracking the last rendered state for
      *   this column.
+     *
+     * @param force - Whether to bypass the cached date label.
      */
     private _updateItemDate(
       element: HTMLElement,
       dateString: string,
       style: Time.HumanStyle,
-      cache: WeakMap<HTMLElement, { date: string; style: Time.HumanStyle }>
+      cache: WeakMap<HTMLElement, { date: string; style: Time.HumanStyle }>,
+      force = false
     ): void {
       const previousUpdate = cache.get(element);
       if (
+        !force &&
         previousUpdate?.date === dateString &&
         previousUpdate?.style === style
       ) {

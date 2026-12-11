@@ -1769,7 +1769,7 @@ function addCommands(
 
       widget.node.classList.add('jp-mod-refreshing');
       try {
-        await widget.model.refresh();
+        await widget.refresh();
       } finally {
         widget.node.classList.remove('jp-mod-refreshing');
       }
